@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from waku.alwayson import outbox
+from waku.alwayson import approvals, outbox
 from waku.db import connect
 from waku.tools import messages
 
@@ -60,3 +60,24 @@ def test_send_message_to_contact_succeeds_when_run_is_approved(tmp_path, monkeyp
     finally:
         conn.close()
     assert tuple(row) == ("telegram", '{"chat_id": 77}', "Meet at 3.", "pending")
+
+
+def test_approval_card_shows_resolved_address_for_contact(tmp_path, monkeypatch):
+    monkeypatch.setenv("WAKU_HOME", str(tmp_path))
+    (tmp_path / "contacts.json").write_text(
+        json.dumps({"Alex": "telegram:77", "Bug": "github:acme/app#12"}),
+        encoding="utf-8",
+    )
+
+    assert (
+        approvals.describe("send_message", {"to": "Alex", "body": "Meet at 3."})
+        == 'Send to Alex (telegram:77): "Meet at 3."'
+    )
+    assert (
+        approvals.describe("send_message", {"to": "Bug", "body": "Looking into it."})
+        == 'Comment on acme/app#12: "Looking into it."'
+    )
+    assert (
+        approvals.describe("send_message", {"to": "telegram:77", "body": "Hi."})
+        == 'Send to telegram:77: "Hi."'
+    )
